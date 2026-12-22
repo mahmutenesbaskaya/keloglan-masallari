@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Türk Masalları Derlemesi</title>
+
+  <style>
+    :root {
+      --gokyuzu-ust: #2b1b3d;
+      --gokyuzu-orta: #6b3a5b;
+      --ufuk: #d9774a;
+      --isik: #f2b36b;
+      --siluet: #1a1020;
+      --metin: #f6e7cf;
+      --kart: rgba(26, 16, 32, 0.82);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Georgia, "Times New Roman", serif;
+      line-height: 1.7;
+      color: var(--metin);
+      background: linear-gradient(to bottom,
+        var(--gokyuzu-ust) 0%,
+        var(--gokyuzu-orta) 40%,
+        var(--ufuk) 80%,
+        var(--isik) 100%);
+      background-attachment: fixed;
+    }
+
+    /* Yıldızlar tüm ekrana yayılır, sabit durur */
+    .yildizlar {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .yildiz {
+      position: absolute;
+      background: #fff8e1;
+      border-radius: 50%;
+      box-shadow: 0 0 4px rgba(255, 248, 225, 0.8);
+      animation: parilti 3s ease-in-out infinite;
+    }
+
+    @keyframes parilti {
+      0%, 100% { opacity: 0.25; }
+      50% { opacity: 1; }
+    }
+
+    /* Köy, ekranın altına sabitlenir ve tüm genişliği kaplar */
+    .koy {
+      position: fixed;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 55vh;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* İçerik köyün ve yıldızların önünde görünsün */
+    header, nav, main {
+      position: relative;
+      z-index: 1;
+    }
+
+    header {
+      text-align: center;
+      padding: 3rem 1rem 1rem;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: clamp(1.8rem, 6vw, 3rem);
+      letter-spacing: 1px;
+    }
+
+    header p {
+      font-style: italic;
+      opacity: 0.9;
+    }
+
+    nav {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 1rem;
+      text-align: center;
+    }
+
+    /* Masal düğmeleri */
+    .masal-dugme {
+      margin: 0.25rem;
+      padding: 0.5rem 1rem;
+      font-family: inherit;
+      font-size: 0.95rem;
+      color: var(--metin);
+      background: var(--kart);
+      border: 1px solid var(--isik);
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .masal-dugme:hover,
+    .masal-dugme.aktif {
+      color: var(--siluet);
+      background: var(--isik);
+    }
+
+    main {
+      max-width: 700px;
+      margin: 1rem auto 3rem;
+      padding: 1.5rem;
+      background: var(--kart);
+      border-radius: 12px;
+      font-size: 1.1rem;
+    }
+
+    main h2 {
+      margin-top: 0;
+      color: var(--isik);
+    }
+
+    /* Telefonda köy biraz daha alçak olsun, böylece tamamı görünür */
+    @media (max-width: 700px) {
+      .koy { height: 25vh; }
+    }
+
+    /* Masalların Sırları bölümü */
+    .sirlar {
+      position: relative;
+      z-index: 1;   /* köyün önünde dursun */
+      max-width: 700px;
+      margin: 1rem auto 3rem;
+      padding: 1.5rem;
+      background: var(--kart);
+      border-radius: 12px;
+    }
+    .sirlar h2, .sirlar h3 { color: var(--isik); }
+    .sirlar img {
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+    }
+
+    /* ---------- API: zamana göre görünüm ---------- */
+    /* Varsayılan görünüm akşamdır. İnternet yoksa sayfa böyle kalır. */
+    body.gunduz {
+      --gokyuzu-ust: #2f6595;
+      --gokyuzu-orta: #4f8fc0;
+      --ufuk: #9fcbe6;
+      --isik: #ffd79a;
+    }
+    body.gece {
+      --gokyuzu-ust: #050814;
+      --gokyuzu-orta: #101a36;
+      --ufuk: #1f2a4d;
+      --isik: #f2b36b;
+    }
+    body.gunduz .yildizlar { display: none; }
+    body.gunduz .pencereler { fill: #4a3a55; }  /* gündüz ışıklar sönük */
+
+    /* ---------- API: yağmur ve kar ---------- */
+    .hava {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .damla, .kar {
+      position: absolute;
+      top: -20px;
+      animation: dusus linear infinite;
+    }
+    .damla { width: 1px; height: 14px; background: rgba(200, 220, 255, 0.6); }
+    .kar { width: 5px; height: 5px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); }
+    @keyframes dusus { to { transform: translateY(105vh); } }
+    .kaynak { font-size: 0.8rem; opacity: 0.7; }
+    .kaynak a { color: inherit; }
+  </style>
+</head>
+<body>
+
+  <div class="yildizlar" id="yildizlar" aria-hidden="true"></div>
+
+  <svg class="koy" viewBox="0 0 800 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <g fill="#1a1020">
+      <!-- tepelik zemin -->
+      <path d="M0,226 Q200,220 400,227 T800,224 V260 H0 Z"/>
+
+      <!-- ev 1: taş ev, bacalı -->
+      <rect x="30" y="185" width="90" height="52"/>
+      <polygon points="22,185 75,150 128,185"/>
+      <rect x="95" y="152" width="10" height="22"/>
+
+      <!-- ev 2: iki katlı, çıkmalı ev -->
+      <rect x="152" y="195" width="76" height="42"/>
+      <rect x="144" y="160" width="92" height="38"/>
+      <polygon points="138,160 190,128 242,160"/>
+
+      <!-- küçük kulübe -->
+      <rect x="255" y="205" width="40" height="32"/>
+      <polygon points="250,205 275,185 300,205"/>
+
+      <!-- cami: ana kubbe ve alem -->
+      <rect x="320" y="180" width="90" height="57"/>
+      <path d="M320,180 Q365,120 410,180 Z"/>
+      <rect x="364" y="138" width="2" height="14"/>
+      <circle cx="365" cy="136" r="3"/>
+
+      <!-- minare: şerefeli -->
+      <rect x="418" y="70" width="14" height="167"/>
+      <rect x="412" y="110" width="26" height="7"/>
+      <polygon points="416,70 425,32 434,70"/>
+      <rect x="424" y="20" width="2" height="14"/>
+
+      <!-- servi ağacı -->
+      <ellipse cx="470" cy="185" rx="12" ry="50"/>
+      <rect x="468" y="225" width="4" height="12"/>
+
+      <!-- yuvarlak ağaç -->
+      <ellipse cx="520" cy="190" rx="30" ry="28"/>
+      <rect x="516" y="205" width="8" height="32"/>
+
+      <!-- ev 3: bacalı ev -->
+      <rect x="565" y="190" width="80" height="47"/>
+      <polygon points="557,190 605,158 653,190"/>
+      <rect x="620" y="160" width="10" height="18"/>
+
+      <!-- ev 4: iki katlı ev -->
+      <rect x="680" y="200" width="70" height="37"/>
+      <rect x="674" y="168" width="82" height="36"/>
+      <polygon points="668,168 715,138 762,168"/>
+
+      <!-- ikinci servi ağacı -->
+      <ellipse cx="782" cy="190" rx="10" ry="45"/>
+      <rect x="780" y="228" width="4" height="9"/>
+    </g>
+
+    <!-- yanan pencereler -->
+    <g class="pencereler" fill="#f2b36b">
+      <rect x="52" y="200" width="10" height="13"/>
+      <rect x="90" y="200" width="10" height="13"/>
+      <rect x="165" y="173" width="9" height="12"/>
+      <rect x="200" y="173" width="9" height="12"/>
+      <rect x="185" y="210" width="10" height="14"/>
+      <rect x="268" y="215" width="8" height="10"/>
+      <rect x="343" y="205" width="8" height="14"/>
+      <rect x="362" y="205" width="8" height="14"/>
+      <rect x="381" y="205" width="8" height="14"/>
+      <rect x="585" y="205" width="10" height="13"/>
+      <rect x="620" y="205" width="10" height="13"/>
+      <rect x="692" y="178" width="9" height="12"/>
+      <rect x="725" y="178" width="9" height="12"/>
+      <rect x="705" y="212" width="9" height="12"/>
+    </g>
+  </svg>
+
+  <div class="hava" id="hava" aria-hidden="true"></div>
+
+  <header>
+    <h1>Türk Masalları Derlemesi</h1>
+    <p>Anadolu'dan derlenmiş masallar</p>
+  </header>
+
+  <nav id="masalListesi">
+    <!-- Masal düğmeleri JavaScript ile buraya eklenecek -->
+  </nav>
+
+  <!-- hidden: bir masal seçilene kadar kutu görünmez -->
+  <main id="okumaAlani" hidden></main>
+
+  <section class="sirlar">
+    <h2>Masalların Sırları</h2>
+    <p>On Keloğlan masalının kelimelerini Python ile inceledik.</p>
+
+    <h3>Kelime Bulutu</h3>
+    <img src="gorseller/kelime_bulutu.png" alt="Masalların kelime bulutu">
+    <p>Büyük yazılan kelimeler masallarda daha sık geçiyor.</p>
+
+    <h3>En Sık Kelimeler</h3>
+    <img src="gorseller/sik_kelimeler.png" alt="En sık geçen 15 kelime grafiği">
+    <p>Keloğlan masalların ortak kahramanı; dev ise sık karşısına çıkan rakibi.</p>
+
+    <h3>Masalların Benzerliği</h3>
+    <img src="gorseller/benzerlik.png" alt="Masallar arası benzerlik grafiği">
+    <p>En uzun masal Keloğlan ile Dev. Yedi Başlı Dev ile Yeraltı Ülkesinde
+       masalları kelime kullanımı bakımından birbirine yakın.</p>
+    <p class="kaynak">Hava ve zaman verisi: <a href="https://open-meteo.com/">Open-Meteo</a></p>
+  </section>
+
+  <script>
+    // ---------- MASAL VERİSİ ----------
+    // Her masal bir nesnedir: başlığı ve paragraflardan oluşan metni vardır.
+    const masallar = [
+      {
+        baslik: "Keloğlan ve Sihirli Tas",
+        metin: [
+          "Bir varmış bir yokmuş. Keloğlan yaşlı annesiyle birlikte yoksul bir hayat sürüyormuş. Evlerinde çoğu zaman yiyecek bulunmaz, anne oğul günlük işlerle karınlarını doyurmaya çalışırlarmış.",
+          "Bir gün annesi Keloğlan'ı pazara gönderip ellerinde kalan son yiyecekleri satmasını istemiş. Yolda giderken Keloğlan yaşlı ve aç bir ihtiyara rastlamış. İhtiyar ondan yiyecek istemiş. Keloğlan kendi ihtiyaçları olmasına rağmen o ihtiyarı düşünmüş ve elindekileri ihtiyarla paylaşmaya karar vermiş.",
+          "İhtiyar aslında sanıldığı gibi sıradan biri değilmiş. Keloğlan'ın iyiliğini görünce ona küçük bir tas vermiş ve:",
+          "“Evlat bu tası al eve götür. Doğru sözleri söylediğinde istediğin yemekler ortaya çıkacak.” demiş.",
+          "Keloğlan eve dönmüş ve başından geçen olayları bir bir annesine anlatmış. Annesi önce bu işe inanmamış. Ama tasın karşısına geçip ihtiyarın öğrettiği sözleri söylediklerinde tasın içinden sıcak yemekler, ekmekler ve tatlılar çıkmaya başlamış. Anne oğul günlerce rahat yaşamışlar. Bir gün komşuları onların nasıl zenginleştiğini merak etmiş. İçlerinden açgözlü biri gizlice eve girip sihirli tası çalmış. Kendi evinde kullanmaya çalışmış ama sözleri tam bilmediği için tas bir türlü çalışmamış. Keloğlan tasın kaybolduğunu anlayınca hırsızın peşine düşmüş. Uzun uğraşlardan sonra tası kimin aldığını öğrenmiş. Fakat suçlamak yerine bir plan kurmuş. Hırsızı utandıracak şekilde gerçeği ortaya çıkarmış. Köylüler hırsızın yaptığını görünce onu ayıplamış. Hırsız da yaptığına pişman olmuş ve tası geri vermiş. Keloğlan ise tası yalnızca kendisi için kullanmamış. Köyde aç kalanlara da yardım etmiş. Böylece herkes onu sevmiş ve saymış."
+        ]
+      },
+      {
+        baslik: "Keloğlan ile Dev",
+        metin: [
+          "Bir varmış bir yokmuş. Keloğlan, yaşlı annesiyle birlikte küçük bir köyde yaşarmış. Fakirlermiş ama geçinip giderlermiş. Günlerden bir gün köyde büyük bir korku başlamış. Uzak dağın ardındaki mağarada yaşayan bir dev çevredeki köylere musallat olmuş. Koyunları alıp götürüyor, tarlalara zarar veriyor ve insanları korkutuyormuş.",
+          "Köylüler bir araya gelip ne yapacaklarını düşünmüşler ama kimse deve karşı çıkmaya da cesaret edememiş. Keloğlan da bu konuşmaları dinlemiş. Eve dönünce annesine: “Ben gidip şu devi göreceğim.” demiş.",
+          "Annesi önce karşı çıkmış. “Oğlum, aklını mı kaçırdın? Nice yiğitler baş edememiş. Sen nasıl baş edeceksin?” demiş.",
+          "Keloğlan ise kararını vermiş.",
+          "Ertesi sabah azığını hazırlayıp yola çıkmış. Uzun bir süre yürüdükten sonra dağın eteğine ulaşmış. Yol üzerinde yaşlı bir çobana rastlamış. Önce selam vermiş çoban da ona selam vermiş ve mağaranın yerini göstermiş ve sözlerine şunu eklemiş: “Sakın dikkatini kaybetme. Dev çok güçlüdür.” demiş.",
+          "Keloğlan mağaraya yaklaştığında dev içeride uyuyormuş. Dev o kadar büyükmüş ki horlaması bile rüzgâr gibi esiyormuş ki neredeyse Keloğlan'ı uçuracakmış. Keloğlan mağaraya gizlice girip etrafı incelemiş. Bir köşede altın dolu sandıklar, başka bir köşede de değerli eşyalar görmüş.",
+          "Tam o sırada dev uyanmış.",
+          "“Sen de kimsin?” diye kükremiş.",
+          "Keloğlan korkmuş ama belli etmemiş.",
+          "“Ben de senin kadar güçlü biriyim.” demiş.",
+          "Dev buna kahkahalarla gülmüş. “O zaman gücünü göster.” demiş.",
+          "Keloğlan yerde duran peyniri alıp sıktığında içinden su çıkmış. Dev bunun gerçek bir taş olduğunu sanmış. Sonra dev büyük bir kayayı sıkmış ama hiçbir şey olmamış.",
+          "Dev biraz şaşırmış.",
+          "Daha sonra yarışmaya karar vermişler. Dev büyük bir taşı havaya atmış. Taş yere düşünce ortalık sarsılmış.",
+          "Sıra Keloğlan'a gelmiş.",
+          "Keloğlan aslında taşı değil, yanında sakladığı küçük bir kuşu gökyüzüne bırakmış. Kuş uçup gözden kaybolmuş.",
+          "Keloğlan: “Benim attığım taş daha yere inmedi.” demiş.",
+          "Dev gözlerine inanamamış ve yukarı bakmış ama hiçbir şey görememiş.",
+          "Saatler geçtikçe dev Keloğlan'ın gerçekten çok güçlü olduğuna inanmaya başlamış.",
+          "Akşam olunca dev: “Gel birlikte yemek yiyelim.” demiş.",
+          "Yemekten sonra uyumaya geçmişler. Ancak dev gece yarısı kalkıp Keloğlan'ı öldürmeye karar vermiş. Keloğlan bunu hissetmiş ve yatağına kocaman bir kütük yerleştirmiş.",
+          "Gece dev elindeki ağır sopayla kütüğe defalarca vurmuş.",
+          "Sabah olunca Keloğlan esneyerek gelmiş: “Bu gece çok rahat uyudum.” demiş.",
+          "Dev şaşkınlıktan ne diyeceğini bilememiş.",
+          "Artık Keloğlan'dan korkmaya başlamış.",
+          "Sonunda mağarasındaki bütün altınları ve malları bırakıp kaçmış. Keloğlan da köylülere zarar veren devden kurtulmuş, mağaradaki malları köye getirerek herkesin rahatlamasını sağlamış.",
+          "Sonrasında köylüler günlerce Keloğlan'ın nasıl olup da bir devi alt ettiğini konuşup durmuşlar."
+        ]
+      },
+      {
+        baslik: "Keloğlan ve Köse",
+        metin: [
+          "Bir varmış bir yokmuş. Bir gün Keloğlan, çalışıp biraz para kazanmak için başka bir köye gitmeye karar vermiş ve hazırlıklarını yapıp yola koyulmuş. Yol üzerinde Köse adında kurnazlığıyla bilinen bir adamla karşılaşmış.",
+          "Köse, Keloğlan'ın saf göründüğünü düşünerek onu kandırabileceğine inanmış. Önce ikisi de birbiriyle tanışmış ve sonra beraber yol alırlarken bir ağacın altında mola vermişler. Köse yanında getirdiği yiyecekleri saklayıp Keloğlan'ın azığını yemiş. Sonra da suçsuz gibi davranmış.",
+          "Akşam olunca bir hana gitmişler. Köse yine çeşitli oyunlarla hesabı Keloğlan'a ödetmeye çalışmış. Ancak Keloğlan, Köse'nin bütün hareketlerini fark etmiş.",
+          "Ertesi gün Köse, bir köylüye ait eşeği kendi malı gibi satmaya kalkmış. Keloğlan bunu görünce köylüye haber vermiş. Köylü gelip eşeğini geri alınca Köse zor durumda kalmış.",
+          "Köse vazgeçmemiş. Son bir oyun daha kurmuş. Bir çuvalın içine taş doldurup çok değerli bir hazine sakladığını söylemiş. Keloğlan'a çuvalı satmak istemiş.",
+          "Keloğlan ise çuvalı satın alır gibi yapmış. Gece olunca aynı çuvala daha fazla taş doldurup Köse'nin yatağının yanına bırakmış. Sabah Köse çuvalı açınca yalnızca taşlarla karşılaşmış.",
+          "Köy halkı onun bütün oyunlarını öğrenmiş. Böylece Köse'nin kurnazlığı kendi başına dert olmuş ve o köyden bir gece ansızın tüymüş."
+        ]
+      },
+      {
+        baslik: "Keloğlan ve Altın Bülbül",
+        metin: [
+          "Bir varmış bir yokmuş. Bir ülkede padişahın saray bahçesinde yaşayan altın tüylü bir bülbül varmış. Bu bülbül her sabah öttüğünde bütün bahçe canlanır, güller açarmış.",
+          "Bir sabah bülbül hiçbir neden yokken ortadan kaybolmuş. Padişah çok üzülmüş ve onu bulana büyük ödüller vereceğini halka ilan etmiş.",
+          "Birçok kişi aramaya çıkmış ama geri dönememiş. Keloğlan da şansını denemek istemiş. Annesine bu durumu anlatmış ve duasını alarak yola koyulmuş.",
+          "Uzun yollar aşmış. Dağlardan geçmiş, nehirleri geçmiş. Yol boyunca yaşlı insanlara yardım etmiş, aç hayvanları doyurmuş.",
+          "Bir gün ormanın derinliklerinde yaralı bir kartal bulmuş. Kartalın kanadını sarıp iyileştirmiş. Kartal ona teşekkür etmiş.",
+          "Günler sonra Keloğlan, camdan yapılmış büyük bir köşke ulaşmış. Altın bülbül burada tutuluyormuş. Köşkün sahibi kötü kalpli bir devmiş.",
+          "Keloğlan gece olunca gizlice içeri girmiş. Altın kafesi almış ancak çıkarken bülbül ötmeye başlamış. Dev uyanmış.",
+          "Tam dev yetişecekken iyileştirdiği kartal ortaya çıkmış. Keloğlan'ı sırtına alıp gökyüzüne yükselmiş.",
+          "Keloğlan altın bülbülle birlikte saraya dönmüş. Padişah onu ödüllendirmiş. Günlerce şenlik yapılmış."
+        ]
+      },
+      {
+        baslik: "Keloğlan ve Padişahın Üç Sorusu",
+        metin: [
+          "Bir gün padişah, ülkesindeki insanların ne kadar bilgili olduğunu öğrenmek istemiş. Bunun için üç soru hazırlamış.",
+          "Saray meydanında herkesi toplamış.",
+          "“Bu üç soruya doğru cevap veren büyük ödül kazanacak.” demiş.",
+          "Sorular oldukça zormuş. Vezirler bile cevap verememiş.",
+          "Keloğlan da kalabalığın arasındaymış. Soruları dikkatle dinlemiş.",
+          "İlk soru dünyanın en hızlı şeyinin ne olduğuyla ilgiliymiş.",
+          "İkinci soru insanın en değerli hazinesinin ne olduğuyla ilgiliymiş.",
+          "Üçüncü soru ise insanı gerçekten büyük yapan şeyin ne olduğuyla ilgiliymiş.",
+          "Birçok kişi yanlış cevap vermiş.",
+          "Sonunda Keloğlan söz istemiş. Her soruya uzun uzun düşünerek cevap vermiş.",
+          "Padişah cevapları çok beğenmiş. Çünkü Keloğlan yalnızca bilgiyle değil, mantıkla düşünmüş.",
+          "Meydandaki herkes şaşkınlık içinde kalmış. Padişah ona altınlar ve çeşitli hediyeler vermiş."
+        ]
+      },
+      {
+        baslik: "Keloğlan ile Hamamcı",
+        metin: [
+          "Bir varmış bir yokmuş. Bir şehirde hamam işleten bir adam varmış. Bu hamamcı müşterilerden fazla para alır, insanları çeşitli bahanelerle kandırırmış.",
+          "Keloğlan da bunu duyunca şehre gitmiş.",
+          "Eski kıyafetlerle hamama girmiş. Hamamcı onu fakir zannedip hiç ilgilenmemiş. Eski ve kirli havlular vermiş.",
+          "Keloğlan hiçbir şey söylemeden çıkmış. Aklına bir fikir gelmiş ve ertesi gün bu kez çok şık kıyafetler giyerek geri dönmüş.",
+          "Hamamcı onu zengin biri sanmış. En güzel hizmetleri sunmuş.",
+          "Keloğlan hamamdan çıkarken kese dolusu bahşiş bırakmış. Hamamcı çok memnun olmuş.",
+          "Ertesi gün tekrar eski kıyafetlerle gelmiş. Hamamcı yeniden kötü davranınca Keloğlan: “Bahşişi bana değil, kıyafetlerime vermeliydin.” demiş.",
+          "Hamamdaki herkes bu sözü duymuş. Hamamcı yaptığı ayrımcılık nedeniyle utanmış."
+        ]
+      },
+      {
+        baslik: "Keloğlan ve Sihirli Değirmen",
+        metin: [
+          "Bir varmış bir yokmuş. Keloğlan bir gün ormanda yürürken bir anda yolunu kaybettiğini anlamış. Geceyi ise geçirmek için bir kulübe aramış ve uzaklarda küçük bir kulübe görmüş, oraya gidip sığınmış.",
+          "Kulübede yaşayan yaşlı bir adam ona yemek vermiş. Keloğlan da adamın bütün işlerine yardım etmiş.",
+          "Sabah olunca yaşlı adam küçük bir değirmen vermiş. “Doğru sözleri söylersen bu değirmen istediğin şeyi öğütür.” demiş.",
+          "Keloğlan değirmeni eve götürmüş. Denediğinde un, şeker, pirinç ve çeşitli yiyecekler elde etmiş.",
+          "Anne oğul rahat bir hayat sürmeye başlamış.",
+          "Bunu duyan açgözlü bir tüccar değirmeni çalmış. Ancak değirmeni nasıl durduracağını bilmiyormuş.",
+          "Bir gemiye binip uzaklaşırken değirmenden tuz istemiş.",
+          "Değirmen sürekli tuz üretmeye başlamış.",
+          "Tuz yığınları gemiyi ağırlaştırmış. Ne kadar uğraşsa da durduramamış.",
+          "Sonunda gemi batmış.",
+          "Keloğlan ise değirmenine kavuşmuş ve hayatına devam etmiş."
+        ]
+      },
+      {
+        baslik: "Keloğlan ile Yedi Başlı Dev",
+        metin: [
+          "Bir varmış bir yokmuş. Bir ülkede yaşayan yedi başlı dev, çevredeki herkese korku salıyormuş. Köyleri basıyor, evleri yağmalıyor, sürüleri kaçırıyormuş.",
+          "Padişah, devi yenen kişiye büyük ödül vaat edeceğini duyurmuş.",
+          "Ne var ki birçok savaşçı denemiş ama başarılı olamamış.",
+          "Keloğlan bu yaşanan durumları görmüş ve gönüllü olmuş.",
+          "Yolculuğu sırasında bir yaşlı kadına yardım etmiş. Kadın ona devin sırrını anlatmış.",
+          "Devin bütün başları aynı anda hareket etse de kalbi yalnızca bir yerdeymiş.",
+          "Keloğlan devin yaşadığı dağa ulaşmış.",
+          "Dev onu görünce kahkahalar atmış.",
+          "Uzun bir mücadele başlamış. Keloğlan doğrudan saldırmak yerine devin dikkatini dağıtmış.",
+          "Doğru anı bekleyip devin zayıf noktasını bulmuş.",
+          "Büyük bir mücadeleden sonra devi yenmiş.",
+          "Ülkeye döndüğünde herkes onu kahraman gibi karşılamış."
+        ]
+      },
+      {
+        baslik: "Keloğlan'ın Akıllı Eşeği",
+        metin: [
+          "Bir varmış bir yokmuş. Keloğlan'ın yaşlı ama çok zeki bir eşeği varmış. Köydekiler bu eşekle alay edip dururmuş.",
+          "Bir gün Keloğlan pazara giderken eşeği bir türlü ilerlemek istememiş, olduğu yerde durup kalmış.",
+          "Keloğlan önce kızmış. Sonra yolun ilerisinde çökmüş bir köprü olduğunu fark etmiş. Eşek tehlikeyi önceden sezmiş.",
+          "Başka bir gün eşek sürekli aynı ağacın yanında durmuş. Toprağı eşelemeye başlamış.",
+          "Merak edip kazınca gömülü bir testi bulmuşlar.",
+          "Bir başka sefer ise eşek gece boyunca anırıp durmuş. Herkes rahatsız olmuş.",
+          "Sabah olduğunda ahırın yanında yangın çıktığı anlaşılmış. Eşek erkenden tehlikeyi haber vermiş.",
+          "Zamanla köy halkı ise eşek ile alay ettikleri için pişman olmuş ve eşeğe saygı duymaya başlamışlar. Kimse onunla alay etmez olmuş."
+        ]
+      },
+      {
+        baslik: "Keloğlan Yeraltı Ülkesinde",
+        metin: [
+          "Bir varmış bir yokmuş. Bir gün Keloğlan, ovada gezerken eski bir kuyu bulmuş. Kuyunun dibinden hiç durmadan tuhaf sesler geliyormuş.",
+          "Merak etmiş ama baya ürkmüş, sonunda aşağı inmeye karar vermiş.",
+          "İndikçe karanlık bir tünele ulaşmış. Tünelin sonunda ise bambaşka bir dünya varmış.",
+          "Burada garip yaratıklar, dev saraylar ve büyülü bahçeler bulunuyormuş.",
+          "Bir sarayda ağlayan genç bir kızla karşılaşmış. Kız, kötü bir büyücünün esiriymiş.",
+          "Keloğlan bunu görmüş ve ona yardım etmeye söz vermiş.",
+          "Önce büyücünün sakladığı sihirli anahtarı bulmuş. Sonra koruyucu canavarları aşmış.",
+          "Yol boyunca konuşan kuşlarla, dev yılanlarla ve gizemli bekçilerle karşılaşmış.",
+          "Sonunda büyücünün sarayına ulaşmış.",
+          "Uzun ve zorlu bir mücadelenin ardından büyücüyü alt etmiş. Esirleri özgür bırakmış.",
+          "Yeraltı ülkesindeki insanlar ona değerli hediyeler vermiş.",
+          "Keloğlan daha sonra aynı kuyudan yeryüzüne dönmüş. Döndüğünde yanında hem dostları hem de yeraltı ülkesinden getirdiği büyük hazineler varmış."
+        ]
+      }
+    ];
+
+    const liste = document.getElementById("masalListesi");
+    const okuma = document.getElementById("okumaAlani");
+
+    // ---------- SEÇİLEN MASALI GÖSTERME ----------
+    function masalGoster(sira) {
+      const masal = masallar[sira];
+
+      okuma.hidden = false;   // kutuyu görünür yap
+      okuma.innerHTML = "";
+
+      const baslik = document.createElement("h2");
+      baslik.textContent = masal.baslik;
+      okuma.appendChild(baslik);
+
+      masal.metin.forEach(function (paragraf) {
+        const p = document.createElement("p");
+        p.textContent = paragraf;
+        okuma.appendChild(p);
+      });
+
+      // Seçili düğmeyi vurgula
+      const dugmeler = document.querySelectorAll(".masal-dugme");
+      dugmeler.forEach(function (dugme, i) {
+        dugme.classList.toggle("aktif", i === sira);
+      });
+
+      okuma.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    // ---------- DÜĞMELERİ OLUŞTURMA ----------
+    masallar.forEach(function (masal, sira) {
+      const dugme = document.createElement("button");
+      dugme.className = "masal-dugme";
+      dugme.textContent = masal.baslik;
+      dugme.addEventListener("click", function () {
+        masalGoster(sira);
+      });
+      liste.appendChild(dugme);
+    });
+
+    // ---------- YILDIZLAR ----------
+    const yildizKutusu = document.getElementById("yildizlar");
+
+    for (let i = 0; i < 150; i++) {
+      const yildiz = document.createElement("span");
+      yildiz.className = "yildiz";
+
+      const boyut = Math.random() * 2 + 1;
+      yildiz.style.width = boyut + "px";
+      yildiz.style.height = boyut + "px";
+      yildiz.style.left = Math.random() * 100 + "%";
+      yildiz.style.top = Math.random() * 60 + "%";
+      yildiz.style.animationDuration = (Math.random() * 3 + 2) + "s";
+      yildiz.style.animationDelay = (Math.random() * 3) + "s";
+
+      yildizKutusu.appendChild(yildiz);
+    }
+
+    // ---------- API: İSTANBUL'UN ZAMANI VE HAVASI ----------
+    const API_ADRESI = "https://api.open-meteo.com/v1/forecast"
+      + "?latitude=41.01&longitude=28.98"
+      + "&current=is_day,weather_code"
+      + "&daily=sunrise,sunset"
+      + "&timezone=Europe%2FIstanbul";
+
+    const havaKutusu = document.getElementById("hava");
+
+    // Gün doğumu veya batımına 1 saatten az kaldıysa "aksam" görünümü
+    function zamanBul(veri) {
+      const simdi = new Date(veri.current.time);
+      const dogus = new Date(veri.daily.sunrise[0]);
+      const batis = new Date(veri.daily.sunset[0]);
+      const birSaat = 60 * 60 * 1000;
+
+      if (Math.abs(simdi - dogus) < birSaat || Math.abs(simdi - batis) < birSaat) {
+        return "aksam";
+      }
+      return veri.current.is_day === 1 ? "gunduz" : "gece";
+    }
+
+    // Hava kodunu yağmur, kar veya boş olarak yorumlar
+    function havaBul(kod) {
+      if ((kod >= 71 && kod <= 77) || kod === 85 || kod === 86) return "kar";
+      if ((kod >= 51 && kod <= 67) || (kod >= 80 && kod <= 82) || kod >= 95) return "damla";
+      return "";
+    }
+
+    function uygula(zaman, hava) {
+      document.body.className = zaman;
+      havaKutusu.innerHTML = "";
+      if (hava === "") return;
+
+      for (let i = 0; i < 90; i++) {
+        const parca = document.createElement("span");
+        parca.className = hava;
+        parca.style.left = Math.random() * 100 + "%";
+        const sure = hava === "kar" ? 6 + Math.random() * 6 : 0.7 + Math.random() * 0.6;
+        parca.style.animationDuration = sure + "s";
+        parca.style.animationDelay = -Math.random() * sure + "s";
+        havaKutusu.appendChild(parca);
+      }
+    }
+
+    async function veriCek() {
+      // Deneme için: index.html?zaman=gece&hava=kar
+      const deneme = new URLSearchParams(location.search);
+      if (deneme.has("zaman") || deneme.has("hava")) {
+        const h = deneme.get("hava");
+        uygula(deneme.get("zaman") || "aksam",
+               h === "kar" ? "kar" : h === "yagmur" ? "damla" : "");
+        return;
+      }
+
+      try {
+        const cevap = await fetch(API_ADRESI);
+        if (!cevap.ok) throw new Error("API cevap vermedi");
+        const veri = await cevap.json();
+        uygula(zamanBul(veri), havaBul(veri.current.weather_code));
+      } catch (hata) {
+        console.log("Hava verisi alınamadı:", hata);
+      }
+    }
+
+    veriCek();
+    setInterval(veriCek, 10 * 60 * 1000);  // 10 dakikada bir yeniler
+  </script>
+
+</body>
+</html>
